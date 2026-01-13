@@ -1,0 +1,84 @@
+## 项目概览
+
+**ci-common** 是一个 GitLab CI/CD 共用工具库，主要提供 AI 代码审查功能，可被其他项目通过 `include` 引入使用。
+
+核心功能：通过 GitLab Pipeline 自动执行 AI（Claude/ChatGPT）代码审查并将结果评论至 MR。
+
+## 架构
+
+### 模块化设计
+
+```
+ai-review.ts              # 主入口：协调所有模块
+├── lib/config.ts         # 统一配置管理
+├── lib/gitlab/          # GitLab API 集成
+│   ├── api.ts           # MR diff 获取、评论发送
+│   └── types.ts         # GitLab 相关类型
+├── lib/agent/           # AI Agent 模块
+│   ├── reviewer.ts      # 审查协调器
+│   ├── claude.ts        # Claude API 集成
+│   └── chatgpt.ts       # ChatGPT API 集成
+├── lib/prompt/          # 提示词系统
+│   ├── loader.ts        # 动态加载提示词
+│   ├── index.ts         # 提示词选择逻辑
+│   └── constants.ts     # 默认提示词
+├── lib/telegram/        # Telegram 通知
+│   ├── api.ts           # 消息发送
+│   └── formatter.ts     # HTML 格式化
+└── config/              # 配置文件
+    ├── language-config.json
+    └── prompts/         # 各语言审查提示词
+        ├── android.md
+        ├── php.md
+        ├── react.md
+        ├── typescript.md
+        └── vue.md
+```
+
+### GitLab CI 结构
+
+```
+templates/              # CI/CD 模板目录
+├── stages.yml          # Pipeline stages 定义
+├── variables.yml       # 全局变量（可被其他项目覆盖）
+└── rules.yml           # 触发规则（@AI-REVIEW, release/* 等）
+
+ai-review-baseline.yml  # 主模板，供其他项目 include（兼容层）
+```
+
+## 关键工作流程
+
+### 1. 其他项目引入此工具
+
+在 Repo B 的 `.gitlab-ci.yml` 中：
+
+```yaml
+include:
+  - project: 'hqxrd/ci-common'
+    ref: main
+    file: '/ai-review-baseline.yml'
+
+variables:
+  CI_COMMON_REF: main  # 必须与 ref 保持一致
+```
+### 2. 自定义提示词
+
+项目可通过三种方式自定义（优先级由高到低）：
+
+1. **完全覆盖：** 创建 `.ai-review-prompt.md` 于项目根目录
+2. **覆盖特定语言：** 在项目根目录创建 `prompts/` 目录并修改
+3. **新增语言：** 在项目根目录创建 `language-config.json` 并提供对应 prompt
+
+## 环境变量
+
+### 必需（在使用此工具的项目中设置）
+
+- `GITLAB_ACCESS_TOKEN` - 有写入权限的 Token
+- `AI_MODEL` - `CLAUDE` 或 `CHATGPT`
+- `ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY` - 根据模型选择
+
+## 配置文件
+
+- `config/language-config.json` - 语言与提示词映射
+- `config/prompts/*.md` - 各语言的审查提示词
+- `templates/variables.yml` - **不应包含敏感信息**，仅默认值

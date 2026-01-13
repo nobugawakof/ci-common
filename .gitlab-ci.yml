@@ -1,0 +1,4 @@
+# GitLab 预设识别 .gitlab-ci.yml
+
+include:
+  - local: '/ai-review-baseline.yml'

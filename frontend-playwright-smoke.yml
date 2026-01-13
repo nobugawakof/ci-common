@@ -1,0 +1,64 @@
+# /frontend-playwright-smoke.yml
+
+include:
+  - local: '/templates/stages.yml'
+  - local: '/templates/variables.yml'
+  - local: '/templates/rules.yml'
+
+prepare:
+  extends: .rules:smoke-test
+  stage: prepare
+
+  variables:
+    GIT_STRATEGY: none  # 不克隆被审查项目
+
+  script:
+    - echo "🔍 检查 GitLab 环境配置 --"
+    - |
+      if [ -z "$GITLAB_ACCESS_TOKEN" ]; then
+        echo "❌ 缺少 GITLAB_ACCESS_TOKEN"
+        exit 1
+      fi
+    - |
+      if [ -z "$CI_MERGE_REQUEST_IID" ]; then
+        echo "❌ 此脚本只能在 MR Pipeline 中运行"
+        exit 1
+      fi
+    - echo "✅ GitLab 配置检查通过"
+
+  timeout: 5m
+
+# 前端项目使用的基础作业
+test:
+  extends: .rules:smoke-test
+  stage: test
+  image: $PLAYWRIGHT_IMAGE
+
+  cache:
+    key: "pnpm-playwright-store-v1"
+    paths:
+      - .pnpm-store
+      - .pw-browsers
+    policy: pull-push
+
+  script:
+    - npm install -g pnpm@9.15.4
+    - pnpm install --store-dir="$PNPM_STORE_DIR"
+
+    - pnpm build
+    - pnpm preview -- --host "$SMOKE_APP_HOST" --port "$SMOKE_APP_PORT" &
+    - sleep 15
+
+    - export BASE_URL="http://127.0.0.1:${SMOKE_APP_PORT}"
+
+    # 通过环境变量设置 junit 文件名
+    - PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-report.xml pnpm "$SMOKE_TEST_SCRIPT"
+
+  artifacts:
+    when: always
+    paths:
+      - playwright-report/
+      - junit-report.xml
+    reports:
+      junit:
+        - junit-report.xml

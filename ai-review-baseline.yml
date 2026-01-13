@@ -1,0 +1,142 @@
+# ============================================================================
+# AI 代码审查 - GitLab CI Baseline Template
+# ============================================================================
+#
+# 使用方式:
+#   include:
+#     - project: 'hqxrd/ci-common'  # 修改为 GitLab 群组/项目
+#       ref: main                   # ← 用途 1: 指定加载 CI 模板文件的分支/标签
+#                                   #   建议使用版本标签 (如 v1.0.0) 以确保稳定性
+#       file: '/ai-review-baseline.yml'
+#
+#   variables:
+#     CI_COMMON_REF: main           # ← 用途 2: 指定 job 执行时 git clone 的分支/标签
+#                                   #   必须与上方 ref 保持一致，确保模板与代码版本匹配
+#
+# ============================================================================
+
+include:
+  - local: '/templates/stages.yml'
+  - local: '/templates/variables.yml'
+  - local: '/templates/rules.yml'
+
+# ============================================================================
+# Stage 1: 验证 GitLab 配置
+# ============================================================================
+review_prepare:
+  extends: .rules:ai-code-review-execute
+  stage: prepare
+
+  variables:
+    GIT_STRATEGY: none  # 不克隆被审查项目
+
+  script:
+    - echo "🔍 检查 GitLab 环境配置 --"
+    - |
+      if [ -z "$GITLAB_ACCESS_TOKEN" ]; then
+        echo "❌ 缺少 GITLAB_ACCESS_TOKEN"
+        exit 1
+      fi
+    - |
+      if [ -z "$CI_MERGE_REQUEST_IID" ]; then
+        echo "❌ 此脚本只能在 MR Pipeline 中运行"
+        exit 1
+      fi
+    - echo "✅ GitLab 配置检查通过"
+
+  timeout: 5m
+
+# ============================================================================
+# Stage 2: 执行 AI 审查
+# ============================================================================
+review_execute:
+  extends: .rules:ai-code-review-execute
+  image: $PRIM_IMAGE
+  stage: review
+
+  variables:
+    GIT_STRATEGY: none  # 不克隆被审查项目（通过 API 获取 diff）
+
+  needs:
+    - job: review_prepare
+
+  before_script:
+    - echo "📦 安装必要工具"
+    - apk add --no-cache git
+  script:
+    - echo "🚀 开始执行 AI 审查..."
+    - mkdir -p .review-workspace && cd .review-workspace
+
+    # 确定使用的分支
+    - |
+      if [ "$CI_PROJECT_PATH" = "${CI_COMMON_GROUP}/${CI_COMMON_PROJECT}" ]; then
+        CI_COMMON_REF="${CI_COMMIT_REF_NAME}"
+        echo "📌 检测到 ${CI_COMMON_PROJECT} 项目，使用当前分支: ${CI_COMMON_REF}"
+      else
+        CI_COMMON_REF="${CI_COMMON_REF:-main}"
+        echo "📌 使用 ${CI_COMMON_PROJECT} 分支: ${CI_COMMON_REF}"
+      fi
+
+    # 克隆审查工具仓库
+    - echo "📥 克隆 ${CI_COMMON_PROJECT} 工具仓库..."
+    - git clone --depth 1 --single-branch --branch ${CI_COMMON_REF} ${GITLAB_PROTOCOL}://gitlab-ci-token:${CI_JOB_TOKEN}@${GITLAB_DOMAIN}/${CI_COMMON_GROUP}/${CI_COMMON_PROJECT}.git ci-common-scripts
+    - cd ci-common-scripts
+
+    # 应用项目自定义配置
+    - |
+      if [ -f "$CI_PROJECT_DIR/language-config.json" ]; then
+        cp "$CI_PROJECT_DIR/language-config.json" config/language-config.json
+        echo "✅ 使用 ${CI_PROJECT_NAME} 自定义语言配置"
+      fi
+
+    # 应用项目自定义 prompts
+    - |
+      if [ -d "$CI_PROJECT_DIR/prompts" ]; then
+        mkdir -p config/prompts
+        cp -r "$CI_PROJECT_DIR/prompts"/* config/prompts/
+        echo "✅ 使用 ${CI_PROJECT_NAME} 自定义 prompts"
+      fi
+
+    # 应用项目自定义提示词
+    - |
+      if [ -f "$CI_PROJECT_DIR/.ai-review-prompt.md" ]; then
+        cp "$CI_PROJECT_DIR/.ai-review-prompt.md" custom-prompt.md
+        echo "✅ 使用 ${CI_PROJECT_NAME} 自定义提示词"
+      fi
+
+    # 执行 AI 审查
+    - echo "🤖 执行 AI 代码审查..."
+    - bun ai-review.ts
+    - echo "🎉 Pipeline 执行完成"
+
+  after_script:
+    - |
+      if [ "$CI_JOB_STATUS" = "success" ]; then
+        echo "✅ Job 状态: 成功"
+      else
+        echo "⚠️  Job 状态: $CI_JOB_STATUS"
+      fi
+
+  allow_failure: true
+  timeout: 15m
+
+# ============================================================================
+# Stage 3: 审查后处理（可选）
+# ============================================================================
+post_review:
+  extends: .rules:ai-code-review-execute
+  stage: post-review
+
+  needs:
+    - job: review_execute
+
+  script:
+    - echo "📊 执行审查后处理..."
+    - |
+      if [ -n "$(echo $CI_JOB_STAGE)" ]; then
+        echo "✅ 可以在此处添加后续处理逻辑"
+        echo "   例如：通知、统计、报告生成等"
+      fi
+    - echo "✅ 后处理完成"
+
+  timeout: 5m

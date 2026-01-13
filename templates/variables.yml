@@ -1,0 +1,40 @@
+# ============================================================================
+# 全局变量配置
+# ============================================================================
+
+variables:
+  # GitLab 服务器配置
+  GITLAB_PROTOCOL: "http"
+  GITLAB_DOMAIN: "mgit.lgroup.co"
+
+  # CI Common 仓库配置
+  CI_COMMON_GROUP: "hqxrd"
+  CI_COMMON_PROJECT: "ci-common"
+  CI_COMMON_REF: "main"
+
+  # 主要 Image（默认使用 Node.js/Bun 环境）
+  # 项目可以覆盖此变量来使用不同的 image：
+  #   - Node: "node:22-alpine"
+  PRIM_IMAGE: "oven/bun:1-alpine"
+
+  # 其他预定义 Images（供未来功能使用）
+  IMAGE_NODE: "node:20-alpine"
+  IMAGE_SECURITY: "aquasec/trivy:latest"
+  IMAGE_QUALITY: "sonarsource/sonar-scanner-cli:latest"
+
+  # Debug 模式配置
+  # 设置为 "true" 可强制执行 debug stage 打印所有环境变量
+  # 使用方式：在 Pipeline 执行时添加变量 DEBUG_MODE=true
+  DEBUG_MODE: "false"
+
+  # Telegram 通知配置
+  TELEGRAM_BOT_TOKEN: ""
+  TELEGRAM_CHAT_ID: ""
+
+  # 默认值 – 项目可以覆盖这些变量
+  PLAYWRIGHT_IMAGE: "mcr.microsoft.com/playwright:v1.49.1-noble"
+  PNPM_STORE_DIR: "$CI_PROJECT_DIR/.pnpm-store"
+  PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.pw-browsers"
+  SMOKE_TEST_SCRIPT: "test:smoke:ci"
+  SMOKE_APP_PORT: "4173"
+  SMOKE_APP_HOST: "0.0.0.0"

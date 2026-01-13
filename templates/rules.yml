@@ -1,0 +1,39 @@
+# ============================================================================
+# 共用 Rules 配置
+# ============================================================================
+
+# AI Code Review 执行阶段 - 需要明确触发（用于 prepare 和 execute）
+.rules:ai-code-review-execute:
+  rules:
+    # 规则 1: Commit message 包含 @AI-REVIEW 时自动触发（任何分支）
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_COMMIT_MESSAGE =~ /@AI-REVIEW/i'
+      when: on_success
+
+    # 规则 2: 目标分支为 release/* 时自动触发（无需 @AI-REVIEW）
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^release\//'
+      when: on_success
+
+    # 规则 3: 其他情况跳过
+    - when: never
+
+.rules:smoke-test:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME =~ /^release\/.*\/pre$/'
+      when: on_success
+
+    - when: never
+
+# Debug 模式 - 用于环境变量调试
+.rules:debug-mode:
+  rules:
+    # 规则 1: Commit message 包含 @DEBUG 时自动触发
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_COMMIT_MESSAGE =~ /@DEBUG/i'
+      when: always
+    # 规则 2: 手动触发 debug 模式（在 Pipeline 变量中设置 DEBUG_MODE=true）
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $DEBUG_MODE == "true"'
+      when: always
+    # 规则 3: 只在 MR 中且前面的 job 失败时执行
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_failure
+    # 规则 4: 其他情况不执行
+    - when: never

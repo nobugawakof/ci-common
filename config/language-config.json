@@ -1,0 +1,22 @@
+{
+  "typescript": {
+    "extensions": [".js", ".mjs", ".cjs", ".ts"],
+    "prompt": "typescript.md"
+  },
+  "react": {
+    "extensions": [".jsx", ".tsx"],
+    "prompt": "react.md"
+  },
+  "vue": {
+    "extensions": [".vue"],
+    "prompt": "vue.md"
+  },
+  "android": {
+    "extensions": [".java", ".kt", ".kts"],
+    "prompt": "android.md"
+  },
+  "php": {
+    "extensions": [".php"],
+    "prompt": "php.md"
+  }
+}
